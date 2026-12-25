@@ -1,5 +1,7 @@
 # AsOf
 
+[![Tests](https://github.com/agalkova/asof/actions/workflows/tests.yml/badge.svg)](https://github.com/agalkova/asof/actions/workflows/tests.yml)
+
 AsOf answers a simple question that revised datasets make surprisingly difficult:
 
 > What did an economic series say on a particular date, using only the information available at the time?
@@ -16,6 +18,12 @@ In September 2008, the reported value for August payroll employment was 137,473 
 
 The result was verified against ALFRED on October 22, 2026. The executed experiment is in [`notebooks/point_in_time_prototype.ipynb`](notebooks/point_in_time_prototype.ipynb).
 
+That observation has been published 16 different ways. Revisions lowered it by 732 thousand by February 2010 before it worked its way back up:
+
+![August 2008 payrolls as published over time](docs/figures/payems-revisions.svg)
+
+The data comes from [`notebooks/revision_history.ipynb`](notebooks/revision_history.ipynb); `python scripts/make_figures.py` redraws the figure.
+
 ## What it does
 
 - Reconstructs the value known on a historical date.
@@ -27,6 +35,7 @@ The result was verified against ALFRED on October 22, 2026. The executed experim
 - Includes a DynamoDB storage adapter for the planned AWS deployment.
 - Serves stored data through a read-only FastAPI API.
 - Refreshes a rolling window from the command line.
+- Skips dates that were never published, such as October 2025 unemployment, and says which ones.
 
 The core package is deliberately independent of any one deployment platform. SQLite keeps local work simple, PostgreSQL provides a conventional server database, and the DynamoDB adapter implements the same storage interface for the planned AWS deployment without replacing either one.
 
