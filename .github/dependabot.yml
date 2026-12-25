@@ -1,14 +1,19 @@
 version: 2
 
+multi-ecosystem-groups:
+  monthly-dependencies:
+    schedule:
+      interval: monthly
+
 updates:
   - package-ecosystem: pip
     directory: "/"
-    schedule:
-      interval: monthly
+    patterns: ["*"]
+    multi-ecosystem-group: monthly-dependencies
     open-pull-requests-limit: 5
 
   - package-ecosystem: github-actions
     directory: "/"
-    schedule:
-      interval: monthly
+    patterns: ["*"]
+    multi-ecosystem-group: monthly-dependencies
     open-pull-requests-limit: 5
