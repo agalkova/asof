@@ -62,6 +62,55 @@ class CliTests(unittest.TestCase):
         self.assertIn("Stored 1 vintage across 1 PAYEMS observation", output.getvalue())
         mock_load_dotenv.assert_called_once_with()
 
+    @patch("asof.sync.get_revision_histories_chunked")
+    @patch("asof.cli.load_dotenv")
+    def test_sync_reports_a_revision_conflict_without_a_traceback(
+        self, mock_load_dotenv, mock_get_histories
+    ):
+        def history(value):
+            return RevisionHistory(
+                series_id="PAYEMS",
+                observation_date="2008-08-01",
+                revisions=(VintageValue("2008-09-05", value),),
+            )
+
+        mock_get_histories.return_value = (history(1.0),)
+        error = io.StringIO()
+
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "asof.sqlite3"
+            with SQLiteRevisionStore(database) as store:
+                store.save_history(history(137473.0))
+            with patch.dict(
+                os.environ,
+                {"FRED_API_KEY": "test-key"},
+                clear=True,
+            ), redirect_stderr(error):
+                with self.assertRaises(SystemExit) as raised:
+                    main(
+                        [
+                            "sync",
+                            "--series",
+                            "PAYEMS",
+                            "--start",
+                            "2008-08-01",
+                            "--end",
+                            "2008-08-01",
+                            "--sqlite",
+                            str(database),
+                        ]
+                    )
+            with SQLiteRevisionStore(database, read_only=True) as store:
+                stored = store.load_history(
+                    series_id="PAYEMS",
+                    observation_date="2008-08-01",
+                )
+
+        self.assertEqual(raised.exception.code, 1)
+        self.assertIn("PAYEMS on 2008-08-01", error.getvalue())
+        self.assertIn("2008-09-05", error.getvalue())
+        self.assertEqual(stored, history(137473.0))
+
     @patch("asof.cli.load_dotenv")
     def test_sync_requires_the_api_key(self, mock_load_dotenv):
         error = io.StringIO()

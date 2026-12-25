@@ -36,7 +36,9 @@ def _check_revision_history(
     for revision in stored.revisions:
         if fetched_by_date.get(revision.vintage_date) != revision.value:
             raise RevisionConflictError(
-                "Fetched history would remove or change a stored vintage"
+                f"Fetched history for {stored.series_id} on {stored.observation_date} "
+                "would remove or change a stored vintage "
+                f"({revision.vintage_date}); nothing was saved"
             )
 
 

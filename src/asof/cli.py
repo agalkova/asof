@@ -15,7 +15,7 @@ from .fred import FredApiError
 from .models import validate_series_id
 from .postgres import PostgresConnectionError, PostgresRevisionStore
 from .storage import RevisionStore, SQLiteRevisionStore
-from .sync import sync_revision_histories
+from .sync import RevisionConflictError, sync_revision_histories
 
 
 def _iso_date(value: str) -> str:
@@ -148,7 +148,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 observation_end=observation_end,
                 api_key=api_key,
             )
-    except (FredApiError, PostgresConnectionError, ValueError) as error:
+    except (
+        FredApiError,
+        PostgresConnectionError,
+        RevisionConflictError,
+        ValueError,
+    ) as error:
         parser.exit(1, f"asof: {error}\n")
 
     vintage_label = "vintage" if result.vintages == 1 else "vintages"
