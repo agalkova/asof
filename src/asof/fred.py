@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import date, timedelta
 
 import requests
@@ -10,6 +11,8 @@ from .models import FredObservation, RevisionComparison, RevisionHistory, Vintag
 
 BASE_URL = "https://api.stlouisfed.org/fred/series/observations"
 MAX_VINTAGE_DATES_PER_RESPONSE = 2_000
+
+logger = logging.getLogger(__name__)
 
 
 class FredApiError(RuntimeError):
@@ -99,6 +102,8 @@ def get_revision_history(
         api_key=api_key,
         timeout=timeout,
     )
+    if not histories:
+        raise ValueError(f"{series_id} has no revision history for {observation_date}")
     if len(histories) != 1:
         raise ValueError(
             f"Expected one {series_id} revision row for {observation_date}; "
@@ -119,6 +124,9 @@ def get_revision_histories(
 
     ALFRED limits this response format to 2,000 vintage dates. Potentially
     truncated responses are rejected instead of being stored as complete data.
+
+    Dates without a published value, such as October 2025 unemployment or a
+    market holiday, have no history to return. They are skipped and logged.
     """
 
     params = {
@@ -146,7 +154,28 @@ def get_revision_histories(
             "to avoid storing an incomplete history"
         )
 
-    histories = tuple(_parse_revision_row(series_id=series_id, row=row) for row in observations)
+    histories = []
+    unpublished = []
+    for row in observations:
+        observation_date, revisions = _parse_revision_row(series_id=series_id, row=row)
+        if not revisions:
+            unpublished.append(observation_date)
+            continue
+        histories.append(
+            RevisionHistory(
+                series_id=series_id,
+                observation_date=observation_date,
+                revisions=revisions,
+            )
+        )
+
+    if unpublished:
+        logger.warning(
+            "%s has no published value for %d observation date(s), skipped: %s",
+            series_id,
+            len(unpublished),
+            _summarize_dates(unpublished),
+        )
     return tuple(sorted(histories, key=lambda history: history.observation_date))
 
 
@@ -204,7 +233,16 @@ def get_revision_histories_chunked(
     return left + right
 
 
-def _parse_revision_row(*, series_id: str, row: dict) -> RevisionHistory:
+def _summarize_dates(dates: list[str], limit: int = 3) -> str:
+    ordered = sorted(dates)
+    shown = ", ".join(ordered[:limit])
+    remaining = len(ordered) - limit
+    return f"{shown} and {remaining} more" if remaining > 0 else shown
+
+
+def _parse_revision_row(*, series_id: str, row: dict) -> tuple[str, tuple[VintageValue, ...]]:
+    """Return a row's date and published values, which may be empty."""
+
     observation_date = row.get("date")
     if not isinstance(observation_date, str):
         raise ValueError(f"{series_id} revision row is missing its observation date")
@@ -225,14 +263,7 @@ def _parse_revision_row(*, series_id: str, row: dict) -> RevisionHistory:
         )
 
     revisions.sort(key=lambda item: item.vintage_date)
-    if not revisions:
-        raise ValueError(f"{series_id} has no revision history for {observation_date}")
-
-    return RevisionHistory(
-        series_id=series_id,
-        observation_date=observation_date,
-        revisions=tuple(revisions),
-    )
+    return observation_date, tuple(revisions)
 
 
 def compare_vintages(

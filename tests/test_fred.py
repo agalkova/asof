@@ -153,6 +153,57 @@ class FredTests(unittest.TestCase):
         self.assertEqual(params["observation_end"], "2008-09-01")
 
     @patch("asof.fred.requests.get")
+    def test_get_revision_histories_skips_dates_without_a_published_value(self, mock_get):
+        # The October 2025 household survey was never collected.
+        response = Mock()
+        response.json.return_value = {
+            "observations": [
+                {"date": "2025-09-01", "UNRATE_20251120": "4.4"},
+                {"date": "2025-10-01", "UNRATE_20251216": "."},
+                {"date": "2025-11-01", "UNRATE_20251216": "4.6"},
+            ]
+        }
+        mock_get.return_value = response
+
+        with self.assertLogs("asof.fred", level="WARNING") as logs:
+            histories = get_revision_histories(
+                series_id="UNRATE",
+                observation_start="2025-09-01",
+                observation_end="2025-11-01",
+                api_key="test-key",
+            )
+
+        self.assertEqual(
+            [history.observation_date for history in histories],
+            ["2025-09-01", "2025-11-01"],
+        )
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn("UNRATE", logs.output[0])
+        self.assertIn("2025-10-01", logs.output[0])
+
+    @patch("asof.fred.requests.get")
+    def test_skipped_dates_are_summarized_in_one_warning(self, mock_get):
+        response = Mock()
+        response.json.return_value = {
+            "observations": [
+                {"date": f"2025-01-0{day}", "DGS10_20250110": "."} for day in range(1, 6)
+            ]
+        }
+        mock_get.return_value = response
+
+        with self.assertLogs("asof.fred", level="WARNING") as logs:
+            histories = get_revision_histories(
+                series_id="DGS10",
+                observation_start="2025-01-01",
+                observation_end="2025-01-05",
+                api_key="test-key",
+            )
+
+        self.assertEqual(histories, ())
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn("2025-01-01, 2025-01-02, 2025-01-03 and 2 more", logs.output[0])
+
+    @patch("asof.fred.requests.get")
     def test_get_revision_histories_rejects_a_capped_response(self, mock_get):
         response = Mock()
         response.json.return_value = {
