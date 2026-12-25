@@ -1,5 +1,7 @@
 # AsOf
 
+[![Tests](https://github.com/agalkova/asof/actions/workflows/tests.yml/badge.svg)](https://github.com/agalkova/asof/actions/workflows/tests.yml)
+
 AsOf answers a simple question that revised datasets make surprisingly difficult:
 
 > What did an economic series say on a particular date, using only the information available at the time?
@@ -32,6 +34,7 @@ The data comes from [`notebooks/revision_history.ipynb`](notebooks/revision_hist
 - Includes a DynamoDB storage adapter for the planned AWS deployment.
 - Serves stored data through a read-only FastAPI API.
 - Refreshes a rolling window from the command line.
+- Skips dates that were never published, such as October 2025 unemployment, and says which ones.
 
 The core package is deliberately independent of any one deployment platform. SQLite keeps local work simple, PostgreSQL provides a conventional server database, and the DynamoDB adapter implements the same storage interface for the planned AWS deployment without replacing either one.
 
