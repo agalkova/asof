@@ -24,6 +24,22 @@ That observation has been published 16 different ways. Revisions lowered it by 7
 
 The data comes from [`notebooks/revision_history.ipynb`](notebooks/revision_history.ipynb); `python scripts/make_figures.py` redraws the figure.
 
+### Try it without a FRED key
+
+From the repo root, install AsOf and run the replay:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+python scripts/replay_payrolls.py
+```
+
+The script loads the saved payroll revisions into an in-memory SQLite database
+and looks up what was known on September 12, 2008. It prints the difference
+between that value and the latest value in the snapshot. The replay makes no
+network requests.
+
 ## What it does
 
 - Reconstructs the value known on a historical date.
