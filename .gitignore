@@ -156,6 +156,8 @@ activemq-data/
 data/*.sqlite3*
 !data/.gitkeep
 .envrc
+/cdk.out/
+/.build/
 .venv
 env/
 venv/
