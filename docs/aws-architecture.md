@@ -251,7 +251,7 @@ The first deployment remains manual. Automatic production deployment can be enab
 4. Add the read Lambda, one API Gateway route, and CDK assertions. *(Implemented and tested locally.)*
 5. Define the retained revision table and add a one-time payroll seed. *(Implemented and tested locally.)*
 6. Add sync and cleanup functions and disabled schedules. *(Implemented and tested locally.)*
-7. Add GitHub OIDC deployment with a protected environment.
+7. Add a [manual GitHub OIDC deployment workflow](aws-deployment.md) with environment approval.
 8. Review the synthesized CloudFormation template and estimated resources.
 9. Deploy manually, run smoke tests, and enable the daily schedule only once cleanup is running on its own schedule for the same series.
 
