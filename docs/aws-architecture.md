@@ -38,11 +38,26 @@ flowchart LR
 
 ### Read API
 
-Use the existing FastAPI application as one Python Lambda Event Function behind an API Gateway HTTP API. Keeping it as a small “lambdalith” preserves the tested HTTP interface during the first migration. Splitting every route into a separate function would add deployment and IAM complexity without improving this low-traffic read API.
+The first stack wraps the existing FastAPI application in one Python Lambda behind an API Gateway HTTP API. It exposes only `GET /series/PAYEMS/observations/{observation_date}/value?as_of=YYYY-MM-DD`. The handler uses the same validation and response code as the local server.
 
 The function uses on-demand Lambda capacity because portfolio traffic is intermittent and should scale to zero. API Gateway HTTP API is sufficient because the project does not need REST API features such as API keys, usage plans, response transformation, or built-in caching.
 
-The read function receives read-only access to the DynamoDB table. It does not receive the FRED key or permission to write data.
+The first route requires IAM authentication for smoke testing. Its Lambda can call only `GetItem` and `Query` on the table supplied at deployment, scoped to PAYEMS keys. That table must already contain revision histories. Ingestion and public access are later steps.
+
+#### Synthesize locally
+
+From the repository root, use an activated Python virtual environment and Node.js 22:
+
+```bash
+python -m pip install -r infra/requirements.txt
+python -m unittest discover -s infra -p 'test_*.py' -v
+python -m pip install --target .build/payroll-lambda --platform manylinux2014_x86_64 --python-version 3.13 --only-binary=:all: '.[lambda]'
+npx --yes aws-cdk@2.1153.0 synth --strict --no-lookups
+```
+
+Build into an empty asset directory to avoid carrying stale dependencies into the ZIP.
+The template is written to `cdk.out/AsOfPayrollRead.template.json`. Synthesis
+uses no AWS credentials and creates no AWS resources.
 
 ### Scheduled sync
 
@@ -200,8 +215,8 @@ The first deployment remains manual. Automatic production deployment can be enab
 1. Add the DynamoDB storage adapter and contract tests. *(Done; not yet verified against AWS.)*
 2. Add cleanup of retired and abandoned generations. *(Done; not yet verified against AWS.)*
 3. Wire the read-only API to the DynamoDB adapter. *(Done; tested against local emulation.)*
-4. Add thin Lambda handlers around the existing API and sync logic.
-5. Define the CDK stack and infrastructure tests.
+4. Add the read Lambda, one API Gateway route, and CDK assertions. *(Implemented and tested locally.)*
+5. Add the table, sync, and cleanup infrastructure in a follow-up.
 6. Add GitHub OIDC deployment with a protected environment.
 7. Review the synthesized CloudFormation template and estimated resources.
 8. Deploy manually, run smoke tests, and enable the daily schedule only once cleanup is running on its own schedule for the same series.

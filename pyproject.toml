@@ -30,7 +30,13 @@ postgres = [
 dynamodb = [
   "boto3>=1.35,<2",
 ]
+lambda = [
+  "boto3>=1.35,<2",
+  "fastapi>=0.162,<1",
+  "mangum==0.22.0",
+]
 dev = [
+  "mangum==0.22.0",
   "moto[dynamodb]>=5.1,<6",
 ]
 api = [
