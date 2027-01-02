@@ -38,11 +38,13 @@ class MaintenanceLambdaTests(unittest.TestCase):
             "PAYEMS", "2008-08-01", (VintageValue("2008-09-05", 137473),)
         )
         with (
+            patch("asof.lambda_maintenance.datetime") as clock,
             patch("asof.lambda_maintenance._ssm_client") as ssm,
             patch(
                 "asof.sync.get_revision_histories_chunked", return_value=(history,)
             ) as fetch,
         ):
+            clock.now.return_value = datetime(2008, 9, 12, 14, tzinfo=UTC)
             ssm.return_value.get_parameter.return_value = {
                 "Parameter": {"Value": "test-key"}
             }
@@ -50,8 +52,13 @@ class MaintenanceLambdaTests(unittest.TestCase):
         ssm.return_value.get_parameter.assert_called_once_with(
             Name="/asof/fred", WithDecryption=True
         )
-        self.assertEqual(fetch.call_args.kwargs["series_id"], "PAYEMS")
-        self.assertEqual(fetch.call_args.kwargs["api_key"], "test-key")
+        clock.now.assert_called_once_with(UTC)
+        fetch.assert_called_once_with(
+            series_id="PAYEMS",
+            observation_start="2008-06-15",
+            observation_end="2008-09-12",
+            api_key="test-key",
+        )
         self.assertEqual(result["observations"], 1)
         self.assertEqual(len(self.local.manifests()), 1)
         self.assertEqual(len(self.local.vintages()), 1)
