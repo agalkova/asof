@@ -3,8 +3,9 @@ import os
 import unittest
 from unittest.mock import patch
 
-from asof import DynamoDBRevisionStore, RevisionHistory, VintageValue
 from dynamodb_support import AVAILABLE, REGION, SKIP_REASON, TABLE_NAME, LocalDynamoDB
+
+from asof import DynamoDBRevisionStore, RevisionHistory, VintageValue
 
 try:
     from asof.lambda_read import PAYROLL_ROUTE, _adapter, handler

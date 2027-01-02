@@ -9,7 +9,6 @@ from mangum import Mangum
 from .api import create_app
 from .dynamodb import DynamoDBRevisionStore
 
-
 PAYROLL_ROUTE = "GET /series/PAYEMS/observations/{observation_date}/value"
 
 

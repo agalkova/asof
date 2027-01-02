@@ -4,7 +4,6 @@ from pathlib import Path
 
 from aws_cdk import App
 from aws_cdk.assertions import Match, Template
-
 from payroll_stack import PayrollStack
 
 
