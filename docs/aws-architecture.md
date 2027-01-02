@@ -42,7 +42,7 @@ The first stack wraps the existing FastAPI application in one Python Lambda behi
 
 The function uses on-demand Lambda capacity because portfolio traffic is intermittent and should scale to zero. API Gateway HTTP API is sufficient because the project does not need REST API features such as API keys, usage plans, response transformation, or built-in caching.
 
-The first route requires IAM authentication for smoke testing. Its Lambda can call only `GetItem` and `Query` on the table supplied at deployment, scoped to PAYEMS keys. That table must already contain revision histories. Ingestion and public access are later steps.
+The first route requires IAM authentication for smoke testing. Its Lambda can call only `GetItem` and `Query` on the table supplied at deployment, scoped to PAYEMS keys. The `AsOfRevisionData` stack defines the table separately so the data can be retained when the API stack changes. Use the table stack's `RevisionTableName` output as the read stack's parameter of the same name. Scheduled ingestion and public access are later steps.
 
 #### Synthesize locally
 
@@ -56,8 +56,26 @@ npx --yes aws-cdk@2.1153.0 synth --strict --no-lookups
 ```
 
 Build into an empty asset directory to avoid carrying stale dependencies into the ZIP.
-The template is written to `cdk.out/AsOfPayrollRead.template.json`. Synthesis
+The templates are written to `cdk.out/AsOfRevisionData.template.json` and
+`cdk.out/AsOfPayrollRead.template.json`. Synthesis
 uses no AWS credentials and creates no AWS resources.
+
+#### Seed the payroll snapshot after deployment
+
+Once the table exists, an operator can load the 16 saved August 2008 PAYEMS
+vintages from the chart CSV. The seed uses the existing generation publication
+protocol. Rerunning it with the same data leaves the table unchanged. It refuses
+to replace a different history.
+
+```bash
+python -m pip install -e '.[dynamodb]'
+python scripts/seed_payrolls.py --table YOUR_TABLE_NAME --region YOUR_AWS_REGION
+```
+
+The seed command writes to the named table in the specified region using the AWS
+SDK's credential lookup. Use an operator identity with `GetItem`, `Query`,
+`PutItem`, `BatchWriteItem`, and `UpdateItem` on the table. The API role stays
+read-only. The snapshot requires no FRED key.
 
 ### Scheduled sync
 
@@ -216,9 +234,10 @@ The first deployment remains manual. Automatic production deployment can be enab
 2. Add cleanup of retired and abandoned generations. *(Done; not yet verified against AWS.)*
 3. Wire the read-only API to the DynamoDB adapter. *(Done; tested against local emulation.)*
 4. Add the read Lambda, one API Gateway route, and CDK assertions. *(Implemented and tested locally.)*
-5. Add the table, sync, and cleanup infrastructure in a follow-up.
-6. Add GitHub OIDC deployment with a protected environment.
-7. Review the synthesized CloudFormation template and estimated resources.
-8. Deploy manually, run smoke tests, and enable the daily schedule only once cleanup is running on its own schedule for the same series.
+5. Define the retained revision table and add a one-time payroll seed. *(Implemented and tested locally.)*
+6. Add the sync and cleanup infrastructure in a follow-up.
+7. Add GitHub OIDC deployment with a protected environment.
+8. Review the synthesized CloudFormation template and estimated resources.
+9. Deploy manually, run smoke tests, and enable the daily schedule only once cleanup is running on its own schedule for the same series.
 
 Until those steps are complete, this document is a design proposal rather than a description of running infrastructure.
