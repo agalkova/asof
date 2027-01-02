@@ -535,6 +535,11 @@ class DynamoDBRevisionStore:
 
         return self.save_histories((history,))
 
+    def seed_history(self, history: RevisionHistory) -> None:
+        """Publish a new history or accept an identical one already stored."""
+        self._ensure_writable()
+        self._replace_history(_prepare(history), seed_only=True)
+
     def save_histories(self, histories: Iterable[RevisionHistory]) -> int:
         """Replace each observation history atomically and return the vintage count.
 
@@ -1102,12 +1107,16 @@ class DynamoDBRevisionStore:
     def _lifecycle(self, series_id: str, observation_date: str, generation: str) -> Any:
         return self._cleanup_record(series_id, observation_date, generation).get("lifecycle")
 
-    def _replace_history(self, replacement: _Replacement) -> None:
+    def _replace_history(self, replacement: _Replacement, *, seed_only: bool = False) -> None:
         series_id = replacement.series_id
         observation_date = replacement.observation_date
         previous = self._read_manifest(series_id, observation_date)
         if self._holds(previous, replacement):
             return
+        if seed_only and previous is not None:
+            raise DynamoDBStoreError(
+                f"{series_id} {observation_date} already has a different stored history"
+            )
 
         generation = uuid4().hex
         deadline = _utc_now() + GENERATION_GRACE_PERIOD
