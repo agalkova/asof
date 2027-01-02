@@ -43,7 +43,7 @@ The core package is deliberately independent of any one deployment platform. SQL
 
 The local data engine, storage adapters, API, command-line tools, tests, and container are complete through v0.10.0. This release hardens point-in-time reads, validates public series identifiers, uses one package version across runtime and build metadata, and exercises PostgreSQL against a real service in CI.
 
-The DynamoDB storage adapter (`asof.DynamoDBRevisionStore`) is implemented and tested against a local in-process DynamoDB emulation. It has not been run against AWS, the command line and API server do not use it yet, and it is not ready to deploy. Every replaced history leaves its previous generation in the table; `asof.clean_up_generations` removes those generations for the series IDs it is given, and is likewise tested only against the local emulation. Nothing runs it yet, so scheduled ingestion remains disabled.
+The read-only API can use DynamoDB, and CI tests that path against a local emulator. The CLI still uses SQLite or PostgreSQL. The DynamoDB adapter and generation cleanup have been tested locally only. Cleanup has no scheduled runner, so scheduled ingestion remains disabled.
 
 AWS remains the planned portfolio deployment, not a running environment. The proposed design uses API Gateway, Lambda, DynamoDB, EventBridge Scheduler, CloudWatch, CDK, and GitHub Actions with OIDC. See [`docs/aws-architecture.md`](docs/aws-architecture.md) for the decisions, data model, publication protocol, security boundaries, and deployment plan.
 
@@ -115,6 +115,14 @@ uvicorn asof.server:app --reload
 ```
 
 The server opens SQLite in read-only mode. PostgreSQL startup also skips schema changes, allowing the API to use a read-only database role.
+
+To use an existing DynamoDB table, install `.[api,dynamodb]` and set
+`ASOF_DYNAMODB_TABLE` to its name before starting the same server. Set
+`AWS_REGION` or configure the region in your AWS profile. The server uses
+the AWS SDK's normal credential lookup, so the API needs no FRED key. Give
+its AWS role only `dynamodb:GetItem` and `dynamodb:Query` on the table.
+Leave `ASOF_DATABASE_URL` unset. When a DynamoDB table is selected, the
+SQLite path is ignored. Populate the table separately before serving queries.
 
 ```text
 GET /health

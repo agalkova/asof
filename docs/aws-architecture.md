@@ -199,10 +199,11 @@ The first deployment remains manual. Automatic production deployment can be enab
 
 1. Add the DynamoDB storage adapter and contract tests. *(Done; not yet verified against AWS.)*
 2. Add cleanup of retired and abandoned generations. *(Done; not yet verified against AWS.)*
-3. Add thin Lambda handlers around the existing API and sync logic.
-4. Define the CDK stack and infrastructure tests.
-5. Add GitHub OIDC deployment with a protected environment.
-6. Review the synthesized CloudFormation template and estimated resources.
-7. Deploy manually, run smoke tests, and enable the daily schedule only once cleanup is running on its own schedule for the same series.
+3. Wire the read-only API to the DynamoDB adapter. *(Done; tested against local emulation.)*
+4. Add thin Lambda handlers around the existing API and sync logic.
+5. Define the CDK stack and infrastructure tests.
+6. Add GitHub OIDC deployment with a protected environment.
+7. Review the synthesized CloudFormation template and estimated resources.
+8. Deploy manually, run smoke tests, and enable the daily schedule only once cleanup is running on its own schedule for the same series.
 
 Until those steps are complete, this document is a design proposal rather than a description of running infrastructure.
