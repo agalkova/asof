@@ -63,7 +63,21 @@ class DynamoDBApiTests(unittest.TestCase):
                         "value": 137473.0,
                     },
                 )
-                self.assertEqual(client.get(path, params={"as_of": "2008-09-04"}).status_code, 404)
+                before_release = client.get(path, params={"as_of": "2008-09-04"})
+                self.assertEqual(before_release.status_code, 404)
+                self.assertEqual(
+                    before_release.json(),
+                    {"detail": "PAYEMS for 2008-08-01 was not published by 2008-09-04"},
+                )
+                missing = client.get(
+                    "/series/PAYEMS/observations/2008-09-01/value",
+                    params={"as_of": "2025-02-07"},
+                )
+                self.assertEqual(missing.status_code, 404)
+                self.assertEqual(
+                    missing.json(),
+                    {"detail": "No stored history for PAYEMS on 2008-09-01"},
+                )
                 latest = client.get(path, params={"as_of": "2025-02-07"})
                 self.assertEqual(latest.status_code, 200)
                 self.assertEqual(latest.json()["value"], 137211.0)
