@@ -56,9 +56,9 @@ npx --yes aws-cdk@2.1153.0 synth --strict --no-lookups
 ```
 
 Build into an empty asset directory to avoid carrying stale dependencies into the ZIP.
-The templates are written to `cdk.out/AsOfRevisionData.template.json` and
-`cdk.out/AsOfPayrollRead.template.json`. Synthesis
-uses no AWS credentials and creates no AWS resources.
+The templates for `AsOfRevisionData`, `AsOfPayrollRead`, and
+`AsOfPayrollMaintenance` are written to `cdk.out/`. Synthesis uses no AWS
+credentials and creates no AWS resources.
 
 #### Seed the payroll snapshot after deployment
 
@@ -79,11 +79,26 @@ read-only. The snapshot requires no FRED key.
 
 ### Scheduled sync
 
-EventBridge Scheduler invokes a separate sync Lambda once per day. The job refreshes a recent observation window and writes the resulting vintages to DynamoDB. The operation must remain idempotent because scheduled delivery and Lambda invocation are at least once.
+The maintenance stack defines separate sync and cleanup Lambdas and two
+EventBridge Scheduler schedules. Both schedules synthesize as `DISABLED`.
+The daily sync refreshes the last 90 days of PAYEMS observation dates. The
+cleanup job is configured for a pass every six hours over the same series.
 
-The schedule is disabled and must stay disabled until the cleanup described under [Retiring old generations](#retiring-old-generations) runs regularly for every synced series. Each replaced history leaves its previous generation in the table, so a recurring sync without cleanup grows storage without bound. The cleanup code exists and is tested locally; nothing invokes it yet.
+When the stack is eventually deployed, use the table stack's
+`RevisionTableName` output for the maintenance stack's parameter of the same
+name. Set `FredKeyParameterName` to the path of an existing SSM SecureString
+encrypted with the default SSM key. Only the sync role can read that parameter.
+Both roles use the same table, with DynamoDB permissions scoped to PAYEMS keys.
 
-The scheduler uses a retry policy and an SQS dead-letter queue. The sync function can read the FRED key from an SSM SecureString parameter and can write only to the AsOf table. It has no API Gateway permissions.
+Each job's SQS failure queue receives failed Scheduler deliveries and failed
+asynchronous Lambda invocations after retries. Cleanup reserves five minutes
+for the last DynamoDB request and caps each pass at eight minutes of work.
+It logs when it defers work because of a budget and raises if the pass
+reports a storage failure.
+
+Keep the sync schedule disabled until cleanup is running regularly for PAYEMS
+and has passed a smoke test. Each replaced history leaves an older generation
+behind for cleanup.
 
 ### DynamoDB data model
 
@@ -235,7 +250,7 @@ The first deployment remains manual. Automatic production deployment can be enab
 3. Wire the read-only API to the DynamoDB adapter. *(Done; tested against local emulation.)*
 4. Add the read Lambda, one API Gateway route, and CDK assertions. *(Implemented and tested locally.)*
 5. Define the retained revision table and add a one-time payroll seed. *(Implemented and tested locally.)*
-6. Add the sync and cleanup infrastructure in a follow-up.
+6. Add sync and cleanup functions and disabled schedules. *(Implemented and tested locally.)*
 7. Add GitHub OIDC deployment with a protected environment.
 8. Review the synthesized CloudFormation template and estimated resources.
 9. Deploy manually, run smoke tests, and enable the daily schedule only once cleanup is running on its own schedule for the same series.
